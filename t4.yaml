@@ -1316,20 +1316,22 @@ switch:
               condition:
                 binary_sensor.is_off: tray
               then:
-                pkt4_mcu.motor:
-                  motor: drum
-                  direction: up
-                  speed: 100
-                  mode: sense  # type 1: relative move by `duration` steps
-                  duration: 1000
-                  timeout: 800
-                  pos: dump
+                - pkt4_mcu.motor:
+                    motor: drum
+                    direction: up
+                    speed: 100
+                    mode: sense  # type 1: relative move by `duration` steps
+                    duration: 1000
+                    timeout: 800
+                    pos: dump
+                - script.execute: maintenance_timeout
               else:
                 switch.turn_off: maintenance
         else:
           - delay: 0s  # yield
           - switch.turn_off: maintenance
     turn_off_action:
+      - script.stop: maintenance_timeout
       - pkt4_mcu.motor:
           motor: drum
           mode: stop
@@ -1541,6 +1543,20 @@ number:
     initial_value: 1
 
   - platform: template
+    id: maintenance_timeout_min
+    name: Maintenance Timeout  # stock recipe 9 ends with a 900 s pause; 0 keeps maintenance on until it is turned off
+    icon: mdi:timer-cog-outline
+    entity_category: config
+    unit_of_measurement: min
+    mode: box
+    min_value: 0
+    max_value: 240
+    step: 1
+    optimistic: yes
+    restore_value: yes
+    initial_value: 15
+
+  - platform: template
     id: clean_threshold
     name: Clean Threshold
     icon: mdi:hydraulic-oil-level
@@ -1628,6 +1644,25 @@ number:
             value: !lambda return ((float)x / (id(weight).get_raw_state() - id(weight_zero)));
 
 script:
+  - id: maintenance_timeout  # ends a forgotten maintenance; started by Maintenance, stopped when it is turned off
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return id(maintenance_timeout_min).state > 0;
+          then:
+            - delay: !lambda return id(maintenance_timeout_min).state*60000;
+            - wait_until:  # cover open: still refilling; the exit records the litter mass, which needs it closed
+                binary_sensor.is_off: cover
+            - if:
+                condition:
+                  switch.is_on: maintenance
+                then:
+                  - logger.log:
+                      level: INFO
+                      format: "Maintenance ended after the Maintenance Timeout"
+                  - switch.turn_off: maintenance
+
   - id: level_if_needed
     then:
       - delay: 0s  # yield
