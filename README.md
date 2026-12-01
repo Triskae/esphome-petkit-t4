@@ -155,7 +155,8 @@ Motion ([docs/motion.md](docs/motion.md)):
 * [ ] Resume an interrupted step where it stopped (stock keeps the step context, `FUN_4011c1ac`); a cleaning interrupted by a pet restarts from the way up to dump
 * [ ] Detect a failed flap opening (only a failed close is detected)
 * [ ] Leveling: 0.5 s pauses, final 30-step move, and the swing via smooth even when already level
-* [ ] Maintenance: the 900 s wait step and the exit with the OK button
+* [x] Maintenance ends by itself after `Maintenance Timeout` (15 min by default, the stock 900 s wait step)
+* [ ] Maintenance: the stock exit path
 * [ ] Recipe variants: flap homing before opening, relative moves and shakes (the selecting settings are not identified)
 * [ ] Scram mask switched per step (static `0x704C` for now)
 * [ ] Tune the timeouts and speeds
