@@ -413,7 +413,7 @@ globals:
   - id: tray_close_retried
     type: bool
 
-  - id: bin_full  # the waste flap failed to close: cleared only by emptying the bin
+  - id: bin_full  # the waste flap failed to close: cleared once the flap is seen closed (as stock) or by Bin Emptied
     type: bool
     restore_value: yes
 
@@ -481,10 +481,13 @@ sensor:
             if:
               condition:
                 lambda: return id(tray_position).state == 9;  # closed
-              then:
-                globals.set:
-                  id: tray_close_retried
-                  value: 'false'
+              then:  # as stock (40125970(15,0) at 0x4011eff2): a successful close clears the full bin
+                - globals.set:
+                    id: tray_close_retried
+                    value: 'false'
+                - globals.set:
+                    id: bin_full
+                    value: 'false'
               else:
                 if:
                   all:  # a close interrupted on purpose (cover opened, bin removed, maintenance) doesn't mean a full bin
@@ -936,7 +939,7 @@ binary_sensor:
                           pkt4_mcu.motor:
                             motor: tray
                             direction: close
-                            speed: 5
+                            speed: 100
                             mode: time
                             timeout: 80
                             pos: closed
@@ -966,7 +969,20 @@ binary_sensor:
           else:
             script.execute: level_if_needed
       on_release:
-        script.execute: level_if_needed
+        - script.execute: level_if_needed
+        # as stock (driver loop, 0x40126401..0x401264d7): the flap seen closed for 2 s clears the full bin, with or
+        # without a close command, e.g. when the flap drops shut once the waste blocking it is gone
+        - delay: 2s
+        - if:
+            condition:
+              for:
+                time: 2s
+                condition:
+                  binary_sensor.is_off: tray
+            then:
+              globals.set:
+                id: bin_full
+                value: 'false'
 
   - platform: template
     id: pet_inside
@@ -1270,7 +1286,7 @@ switch:
             pkt4_mcu.motor:
               motor: tray
               direction: close
-              speed: 5
+              speed: 100
               mode: time
               timeout: 80
               pos: closed
@@ -1701,7 +1717,7 @@ script:
                 pkt4_mcu.motor:
                   motor: tray
                   direction: close
-                  speed: 5
+                  speed: 100
                   mode: time
                   timeout: 80
                   pos: closed
@@ -1753,7 +1769,7 @@ script:
                                 - pkt4_mcu.motor:
                                     motor: tray
                                     direction: close
-                                    speed: 5
+                                    speed: 100
                                     mode: time
                                     timeout: 80
                                     pos: closed

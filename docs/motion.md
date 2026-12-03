@@ -62,7 +62,7 @@ Validated on hardware (28 October 2026, 23:58–23:59, `Maintenance` off from th
 | Down to smooth | no destination, ESPHome stops at `drum_down` | `pos: smooth`, MCU stops at smooth (passes level without stopping) |
 | At smooth | return to level immediately | 1.5 s pause (stock) |
 | Back to level | no destination, overtime 80 | `pos: level`, overtime 800 |
-| Close tray | speed 5, overtime 80 | unchanged |
+| Close tray | speed 5, overtime 80 | speed 100, as stock: the builder `FUN_4011cb28` writes 100 into every step (`0x4011cb77`), flap close included |
 
 Not ported from the stock recipe: tray homing before opening, relative moves (type 1) and shakes; the settings selecting those branches are not identified.
 
@@ -211,7 +211,7 @@ Hardware validation (28 October 2026, object placed in the bin so the flap can't
 | 12:35:40 | `Tray` on: flap opened (tag 1, pos 7), then closed by `level_if_needed` (tag 2) |
 | 12:35:48 | close stopped at pos 8, code 18 (8 s overtime) → flap reopened (tag 3) and closed again (tag 4) |
 | 12:35:57 | second failure, code 18 → `Tray Close Failed` and `Tray Full` on |
-| 12:36:57 | object removed: the flap closes (pos 9); `Tray Full` stays on until `Bin Emptied` |
+| 12:36:57 | object removed: the flap closes (pos 9); `Tray Full` stayed on until `Bin Emptied` (it now clears 2 s after the flap is seen closed, as stock) |
 
 That run showed the repeated statuses: the later status of tag 4 at pos 10 was taken as another failed close and the flap was reopened and closed once more; fixed by reporting the stop once per command.
 
