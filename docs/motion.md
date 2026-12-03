@@ -211,7 +211,7 @@ Hardware validation (28 October 2026, object placed in the bin so the flap can't
 | 12:35:40 | `Tray` on: flap opened (tag 1, pos 7), then closed by `level_if_needed` (tag 2) |
 | 12:35:48 | close stopped at pos 8, code 18 (8 s overtime) → flap reopened (tag 3) and closed again (tag 4) |
 | 12:35:57 | second failure, code 18 → `Tray Close Failed` and `Tray Full` on |
-| 12:36:57 | object removed: the flap closes (pos 9); `Tray Full` stays on until `Bin Emptied` |
+| 12:36:57 | object removed: the flap closes (pos 9); `Tray Full` stayed on until `Bin Emptied` (it now clears 2 s after the flap is seen closed, as stock) |
 
 That run showed the repeated statuses: the later status of tag 4 at pos 10 was taken as another failed close and the flap was reopened and closed once more; fixed by reporting the stop once per command.
 

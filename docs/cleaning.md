@@ -36,13 +36,17 @@ The stock firmware has no fill sensor: it infers a full bin when the waste flap 
 | Entity | Meaning |
 |---|---|
 | `Tray Close Failed` (diagnostic) | result of the last flap close: on when the tray motor stopped before the closed position (status position ≠ 9); the first failure reopens and closes the flap again, the second one sets the full state |
-| `Tray Full` | on when the flap failed to close (kept across reboots, cleared by the next successful close, as stock) **or** `Waste Collected` ≥ `Tray Capacity` |
+| `Tray Full` | on when the flap failed to close (kept across reboots, cleared once the flap is seen closed, as stock) **or** `Waste Collected` ≥ `Tray Capacity` |
 | `Bin Emptied` (button) | to press once the bin is back in place, emptied or just shaken down: recomputes `Waste Collected` from the measured weight (weight − `Litter Mass`, so it stays about the same if the waste is still in the bin) and clears the full state. The bin must be in place, the cover closed and nothing on the litter, or the litter mass is thrown off. `Tray Full` stays on while `Waste Collected` ≥ `Tray Capacity` |
 
 While `Tray Full` is on, no cleaning starts, automatic or manual. A cleaning already running can still resume after a pet interruption, so the drum is never left at dump. Leveling stays allowed.
 
 Differences with the stock firmware:
-- Stock reports the full bin (display, app) and doesn't block the next cleaning; here no cleaning starts while it is on. Both clear it after the next successful close (stock: `40125970(15,0)` at `0x4011eff2`), so emptying the bin needs no button for this part. The next close is attempted by `level_if_needed`, which runs on any `Tray` or `Cover` change, among others. A close that pushes through the waste clears it too.
+- Stock reports the full bin (display, app) and doesn't block the next cleaning; here no cleaning starts while it is on. Both clear it once the flap is closed, so emptying the bin needs no button for this part:
+  - at the end of a successful close command (stock: `40125970(15,0)` at `0x4011eff2`);
+  - without any command, when the closed sensor (`Tray` off) stays on for 2 s: stock checks it on every pass of its driver loop (getter 11, `0x40126401..0x401264d7`). A flap left ajar by a failed close drops shut once the waste holding it is gone (seen on 28 October, below), which clears it.
+
+  Neither firmware retries the close on a timer: no periodic close was found among the callers of the stock flap builder (`FUN_4011cc9c`). A close that pushes through the waste clears it too.
 - A close interrupted by the cover, the bin removal or maintenance is not counted as a full bin.
 - `Bin Emptied` is still needed for `Waste Collected`, which stock doesn't have, because removing the bin is not reported on every unit (`Bin` never changes on a T4-MAIN-V2.3).
 
