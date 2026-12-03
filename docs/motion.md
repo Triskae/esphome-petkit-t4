@@ -62,7 +62,7 @@ Validated on hardware (28 October 2026, 23:58–23:59, `Maintenance` off from th
 | Down to smooth | no destination, ESPHome stops at `drum_down` | `pos: smooth`, MCU stops at smooth (passes level without stopping) |
 | At smooth | return to level immediately | 1.5 s pause (stock) |
 | Back to level | no destination, overtime 80 | `pos: level`, overtime 800 |
-| Close tray | speed 5, overtime 80 | unchanged |
+| Close tray | speed 5, overtime 80 | speed 100, as stock: the builder `FUN_4011cb28` writes 100 into every step (`0x4011cb77`), flap close included |
 
 Not ported from the stock recipe: tray homing before opening, relative moves (type 1) and shakes; the settings selecting those branches are not identified.
 

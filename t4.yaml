@@ -413,7 +413,7 @@ globals:
   - id: tray_close_retried
     type: bool
 
-  - id: bin_full  # the waste flap failed to close: cleared only by emptying the bin
+  - id: bin_full  # the waste flap failed to close: cleared by the next successful close or by emptying the bin
     type: bool
     restore_value: yes
 
@@ -481,10 +481,13 @@ sensor:
             if:
               condition:
                 lambda: return id(tray_position).state == 9;  # closed
-              then:
-                globals.set:
-                  id: tray_close_retried
-                  value: 'false'
+              then:  # as stock (40125970(15,0) at 0x4011eff2): a successful close clears the full bin
+                - globals.set:
+                    id: tray_close_retried
+                    value: 'false'
+                - globals.set:
+                    id: bin_full
+                    value: 'false'
               else:
                 if:
                   all:  # a close interrupted on purpose (cover opened, bin removed, maintenance) doesn't mean a full bin
@@ -936,7 +939,7 @@ binary_sensor:
                           pkt4_mcu.motor:
                             motor: tray
                             direction: close
-                            speed: 5
+                            speed: 100
                             mode: time
                             timeout: 80
                             pos: closed
@@ -1270,7 +1273,7 @@ switch:
             pkt4_mcu.motor:
               motor: tray
               direction: close
-              speed: 5
+              speed: 100
               mode: time
               timeout: 80
               pos: closed
@@ -1701,7 +1704,7 @@ script:
                 pkt4_mcu.motor:
                   motor: tray
                   direction: close
-                  speed: 5
+                  speed: 100
                   mode: time
                   timeout: 80
                   pos: closed
@@ -1753,7 +1756,7 @@ script:
                                 - pkt4_mcu.motor:
                                     motor: tray
                                     direction: close
-                                    speed: 5
+                                    speed: 100
                                     mode: time
                                     timeout: 80
                                     pos: closed
