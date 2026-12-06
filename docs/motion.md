@@ -129,6 +129,12 @@ Stock recipe 9 ends with a 900 s pause (`FUN_4011c5dc(1,3,900000)`, literal `0x4
 
 Not ported: the stock exit path.
 
+### Fixed: no leveling after adding litter
+
+Seen on 6 December 2026 (19:53–19:59), with the second cleaning of a series pending: 3.9 kg of litter added in maintenance, then `End Maint.`. The exit updates the litter mass, but `Pet Inside` read `Pet Weight`, which is refreshed once a second: for up to a second it still showed the litter just added (3.93 kg) as a pet, and its 5 s `delayed_off` stretched that to 6 s. The leveling started by the exit was refused (pet inside), and when `Pet Inside` cleared, `auto_clean` saw the pending cleaning and planned it, so the drum stayed tilted with the flap open until the cleaning started 5 min later. `Pet Inside` now computes the weight itself (weight − litter mass − collected waste) instead of reading the sensor, so the exit levels at once; reaching level then runs `auto_clean`, which plans the pending cleaning as usual.
+
+The same change of weight could also plan a cleaning: `Pet Weight` going through the waste range (between `Clean Threshold` and `Pet Threshold`) while litter is poured sets `Clean Times` cleanings when none is pending. That range is now ignored in maintenance. Found by reading the code, not observed.
+
 ## Empty Litter
 
 Stock process 1 tips all the litter into the waste bin, to replace it. Stock starts it from the app ("dump litter"); its display page (23) is not reachable from the stock menu. Here it is the `Empty Litter` switch, also in the [local menu](menu.md) with a confirmation.

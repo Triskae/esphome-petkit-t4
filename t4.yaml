@@ -606,8 +606,9 @@ sensor:
       below: !lambda return id(pet_threshold).state;  # not the actual pet inside
       then:
         if:
-          condition:  # with Clean After Every Visit, waste weight doesn't trigger cleans
-            lambda: return id(cleans_left) <= 0 && !id(clean_every_visit).state;
+          all:  # with Clean After Every Visit, waste weight doesn't trigger cleans
+            - switch.is_off: maintenance  # in maintenance, a weight change is litter being added or removed
+            - lambda: return id(cleans_left) <= 0 && !id(clean_every_visit).state;
           then:
             globals.set:
               id: cleans_left
@@ -993,7 +994,9 @@ binary_sensor:
     condition:
       all:
         - switch.is_off: maintenance
-        - lambda: return id(pet_weight).state >= id(pet_threshold).state;
+        # computed here, not read from Pet Weight: that sensor refreshes once a second, and right after maintenance
+        # updates the litter mass it would still count the litter just added as a pet
+        - lambda: return max(0.f, id(weight).state) - id(litter_mass) - id(waste_collected) >= id(pet_threshold).state;
     filters:
       delayed_off: 5s
     on_press:
