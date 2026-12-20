@@ -9,7 +9,7 @@ esphome:
   friendly_name: Petkit T4
   project:
     name: egormanga.esphome-petkit-t4
-    version: 0.12.0
+    version: 0.13.0
   platformio_options:
     board_upload.maximum_size: 0x800000
 
@@ -215,11 +215,6 @@ image:
     type: binary
     resize: 64x64
 
-  - id: icon_waste
-    file: mdi:liquid-spot
-    type: binary
-    resize: 64x64
-
   # Menu items, drawn above their name like the stock menu pages
   - id: icon_menu_clean
     file: mdi:recycle
@@ -310,16 +305,13 @@ display:
 
       it.image(it.get_width()/2, it.get_height()/2, icon, ImageAlign::CENTER);
       return;
-    } else if (id(cleaned_at) && millis() - id(cleaned_at) < 10000) {
-      it.image(it.get_width()/2, (it.get_height() - id(icon_waste).get_height())/2, id(icon_waste), ImageAlign::CENTER);
-      it.printf(it.get_width()/2, it.get_height(), id(font_weight), TextAlign::BOTTOM_CENTER, "%.0f", id(waste_collected)*1000);
     } else if (id(tray_full).state && millis() % 5000 < 1000) {
       it.image(it.get_width()/2, it.get_height()/2, id(icon_tray_full), ImageAlign::CENTER);
     } else if (id(clean_pending).state && millis() % 5000 < 2000) {
       it.image(it.get_width()/2, it.get_height()/2, id(icon_auto_clean), ImageAlign::CENTER);
     } else if (id(maintenance).state || id(pet_weight).state > 0.01f) {
       it.image(it.get_width()/2, (it.get_height() - id(icon_weight).get_height())/2, id(icon_weight), ImageAlign::CENTER);
-      it.printf(it.get_width()/2, it.get_height(), id(font_weight), TextAlign::BOTTOM_CENTER, "%.2f", id(maintenance).state?id(weight).state-id(waste_collected):id(pet_weight).state);
+      it.printf(it.get_width()/2, it.get_height(), id(font_weight), TextAlign::BOTTOM_CENTER, "%.2f", id(maintenance).state?id(weight).state:id(pet_weight).state);
     } else if (id(cover).state || id(bin).state || id(approach).state) {
       it.image(it.get_width()/2, it.get_height()/2, id(icon_problem), ImageAlign::CENTER);
     } else if (id(tray).state || !id(tray).has_state()) {
@@ -355,16 +347,12 @@ globals:
     type: int
     initial_value: '0'
 
-  - id: clean_ran  # Clean really started: only then does its end show the waste summary
+  - id: clean_ran  # Clean really started: a later stop isn't a refused start
     type: bool
     initial_value: 'false'
 
   - id: empty_step  # Empty Litter: drum moves done out of 7 (stock process 1), -1 when it failed
     type: int
-    initial_value: '0'
-
-  - id: empty_weight_start  # Empty Litter: weight before, to count what went to the bin
-    type: float
     initial_value: '0'
 
   - id: weight_zero
@@ -377,20 +365,9 @@ globals:
     initial_value: '-1/65536.f'
     restore_value: yes
 
-  - id: litter_mass
+  - id: litter_mass  # weight at rest, bin content included: what Pet Weight and Pet Inside are measured from
     type: float
     restore_value: yes
-
-  - id: waste_collected
-    type: float
-    restore_value: yes
-
-  - id: litter_discarded
-    type: float
-    restore_value: yes
-
-  - id: waste_pending
-    type: float
 
   - id: cleans_left
     type: int
@@ -426,9 +403,6 @@ globals:
 
   - id: ota_state
     type: int
-
-  - id: cleaned_at
-    type: long
 
 pkt4_mcu:
   id: mcu
@@ -543,7 +517,7 @@ sensor:
         - multiply: !lambda return id(weight_scale);
         - delta: 0.005
       on_value_range:
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state - .1f);
+        - above: !lambda return (id(litter_threshold).state - .1f);
           then:
             if:
               condition:
@@ -551,7 +525,7 @@ sensor:
               then:
                 rtttl.play: :d=32,o=6,b=100:g
 
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state - .05f);
+        - above: !lambda return (id(litter_threshold).state - .05f);
           then:
             if:
               condition:
@@ -559,7 +533,7 @@ sensor:
               then:
                 rtttl.play: :d=32,o=6,b=100:g,64p,g
 
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state);
+        - above: !lambda return (id(litter_threshold).state);
           then:
             if:
               condition:
@@ -567,7 +541,7 @@ sensor:
               then:
                 rtttl.play: :d=32,o=6,b=100:g,64p,g,64p,g
 
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state + .1f);
+        - above: !lambda return (id(litter_threshold).state + .1f);
           then:
             if:
               condition:
@@ -575,7 +549,7 @@ sensor:
               then:
                 rtttl.play: :d=8,o=6,b=100:4g
 
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state + .25f);
+        - above: !lambda return (id(litter_threshold).state + .25f);
           then:
             if:
               condition:
@@ -583,7 +557,7 @@ sensor:
               then:
                 rtttl.play: :d=8,o=6,b=100:g,p,4g
 
-        - above: !lambda return (id(waste_collected) + id(litter_threshold).state + .5f);
+        - above: !lambda return (id(litter_threshold).state + .5f);
           then:
             if:
               condition:
@@ -600,19 +574,7 @@ sensor:
     device_class: weight
     state_class: measurement
     update_interval: 1s
-    lambda: return (max(0.f, id(weight).state) - id(litter_mass) - id(waste_collected));
-    on_value_range:
-      above: !lambda return id(clean_threshold).state/1000.f;  # it's non-dumped waste
-      below: !lambda return id(pet_threshold).state;  # not the actual pet inside
-      then:
-        if:
-          all:  # with Clean After Every Visit, waste weight doesn't trigger cleans
-            - switch.is_off: maintenance  # in maintenance, a weight change is litter being added or removed
-            - lambda: return id(cleans_left) <= 0 && !id(clean_every_visit).state;
-          then:
-            globals.set:
-              id: cleans_left
-              value: !lambda return id(clean_times).state;
+    lambda: return (max(0.f, id(weight).state) - id(litter_mass));
 
   - platform: template
     id: pet_body_mass
@@ -645,26 +607,6 @@ sensor:
     state_class: measurement
     update_interval: 1s
     lambda: return id(litter_mass)*1000;
-
-  - platform: template
-    name: Waste Collected
-    icon: mdi:liquid-spot
-    unit_of_measurement: g
-    accuracy_decimals: 0
-    device_class: weight
-    state_class: measurement
-    update_interval: 1s
-    lambda: return id(waste_collected)*1000;
-
-  - platform: template
-    name: Litter Discarded
-    icon: mdi:delete-variant
-    unit_of_measurement: kg
-    accuracy_decimals: 2
-    device_class: weight
-    state_class: total_increasing
-    update_interval: 1s
-    lambda: return id(litter_discarded);
 
   - platform: template
     name: Cleans Left
@@ -851,18 +793,6 @@ binary_sensor:
         - switch.template.publish:
             id: motor_drum_up
             state: OFF
-        - if:
-            all:
-              - switch.is_on: clean  # only a cleaning dumps waste
-              - binary_sensor.is_off: pet_inside
-              - binary_sensor.is_off: cover
-            then:
-              - globals.set:
-                  id: waste_collected
-                  value: !lambda return id(waste_pending);
-              - globals.set:
-                  id: waste_pending
-                  value: '0'
         - globals.set:
             id: level_needed
             value: 'true'
@@ -996,7 +926,7 @@ binary_sensor:
         - switch.is_off: maintenance
         # computed here, not read from Pet Weight: that sensor refreshes once a second, and right after maintenance
         # updates the litter mass it would still count the litter just added as a pet
-        - lambda: return max(0.f, id(weight).state) - id(litter_mass) - id(waste_collected) >= id(pet_threshold).state;
+        - lambda: return max(0.f, id(weight).state) - id(litter_mass) >= id(pet_threshold).state;
     filters:
       delayed_off: 5s
     on_press:
@@ -1007,7 +937,6 @@ binary_sensor:
     on_release:
       - if:
           all:
-            - switch.is_on: clean_every_visit
             - switch.is_on: do_auto_clean
             - lambda: return millis() - id(visit_started_at) >= 15000;  # stock: shorter visits don't plan a clean (PETIN TOO SHORT)
           then:
@@ -1029,7 +958,7 @@ binary_sensor:
     icon: mdi:tray-full
     device_class: problem
     entity_category: diagnostic
-    lambda: return id(bin_full) || id(waste_collected) >= id(tray_capacity).state;
+    lambda: return id(bin_full);
 
   - platform: template
     id: motor_error_sensor
@@ -1172,22 +1101,6 @@ button:
           script.execute: bin_emptied
 
   - platform: template
-    name: All Litter Removed
-    icon: mdi:delete-empty
-    entity_category: config
-    on_press:
-      if:
-        condition:
-          binary_sensor.is_off: cover
-        then:
-          - globals.set:
-              id: litter_mass
-              value: '0'
-          - globals.set:
-              id: waste_collected
-              value: !lambda return max(0.f, (max(0.f, id(weight).state) - id(litter_mass)));
-
-  - platform: template
     name: Weight Calibration Zero
     icon: mdi:scale-balance
     entity_category: diagnostic
@@ -1254,8 +1167,8 @@ switch:
               else:
                 - script.stop: clean_if_needed
                 - globals.set:
-                    id: waste_pending
-                    value: !lambda return max(0.f, (max(0.f, id(weight).state) - id(litter_mass)));
+                    id: litter_mass  # no pet around: absorb what the last visits left
+                    value: !lambda return max(0.f, id(weight).state);
                 - pkt4_mcu.motor:
                     motor: drum
                     direction: up
@@ -1293,10 +1206,10 @@ switch:
               mode: time
               timeout: 80
               pos: closed
-    on_turn_off:  # the waste summary only after a cleaning that really ran, not after a refused start
-      lambda: |-
-        if (id(clean_ran)) id(cleaned_at) = millis();
-        id(clean_ran) = false;
+    on_turn_off:
+      globals.set:
+        id: clean_ran
+        value: 'false'
 
   - platform: template
     id: maintenance
@@ -1360,7 +1273,7 @@ switch:
           then:
             globals.set:
               id: litter_mass
-              value: !lambda return max(0.f, (max(0.f, id(weight).state) - id(waste_collected)));
+              value: !lambda return max(0.f, id(weight).state);
       - globals.set:
           id: level_needed
           value: 'true'
@@ -1420,14 +1333,6 @@ switch:
     restore_mode: restore_default_off  # better safe than sorry!
     on_turn_on:
       script.execute: auto_clean
-
-  - platform: template
-    id: clean_every_visit
-    name: Clean After Every Visit
-    icon: mdi:paw
-    entity_category: config
-    optimistic: yes
-    restore_mode: restore_default_on  # stock behavior: the waste weight isn't looked at
 
   - platform: template
     id: block_movement
@@ -1576,20 +1481,6 @@ number:
     initial_value: 15
 
   - platform: template
-    id: clean_threshold
-    name: Clean Threshold
-    icon: mdi:hydraulic-oil-level
-    entity_category: config
-    unit_of_measurement: g
-    mode: box
-    min_value: 10
-    max_value: 100
-    step: 5
-    optimistic: yes
-    restore_value: yes
-    initial_value: 25
-
-  - platform: template
     id: clean_times
     name: Clean Times
     icon: mdi:repeat-variant
@@ -1628,20 +1519,6 @@ number:
     optimistic: yes
     restore_value: yes
     initial_value: 2.00
-
-  - platform: template
-    id: tray_capacity
-    name: Tray Capacity
-    icon: mdi:tray-arrow-down
-    entity_category: config
-    unit_of_measurement: kg
-    mode: box
-    min_value: 0.10
-    max_value: 2.00
-    step: 0.10
-    optimistic: yes
-    restore_value: yes
-    initial_value: 1.00
 
   - platform: template
     name: Weight Calibration
@@ -1820,9 +1697,7 @@ script:
             - any:
               - all:
                 - switch.is_on: do_auto_clean
-                - lambda: |-
-                    if (id(clean_every_visit).state) return id(visit_clean);  // stock: clean after every valid visit, whatever the waste
-                    return id(pet_weight).state*1000 > id(clean_threshold).state;
+                - lambda: return id(visit_clean);  # stock: clean after every valid visit, whatever the waste
               - lambda: return (id(cleans_left) > 0 && id(cleans_left) < id(clean_times).state);  # repeat of a started series
           then:
             - globals.set:
@@ -1844,14 +1719,8 @@ script:
   - id: bin_emptied
     then:
       - globals.set:
-          id: litter_discarded
-          value: !lambda return (id(litter_discarded) + max(0.f, (id(litter_mass) - max(0.f, id(weight).state))));
-      - globals.set:
-          id: waste_collected
-          value: !lambda return max(0.f, (max(0.f, id(weight).state) - id(litter_mass)));
-      - globals.set:
           id: litter_mass
-          value: !lambda return max(0.f, (max(0.f, id(weight).state) - id(waste_collected)));
+          value: !lambda return max(0.f, id(weight).state);
       - globals.set:
           id: bin_full
           value: 'false'
@@ -1867,9 +1736,6 @@ script:
       - globals.set:
           id: empty_step
           value: '0'
-      - globals.set:
-          id: empty_weight_start
-          value: !lambda return max(0.f, id(weight).state);
       - if:
           condition:
             not:
@@ -1964,7 +1830,7 @@ script:
             script.execute: empty_litter_done
       - switch.turn_off: empty_litter
 
-  - id: empty_litter_done  # once back at level: what left the drum went to the bin
+  - id: empty_litter_done  # once back at level: take the new weight at rest
     mode: single
     then:
       - wait_until:
@@ -1975,14 +1841,9 @@ script:
               - lambda: return !id(level_needed);
           timeout: 5min
       - delay: 5s  # let the weight settle
-      - lambda: |-
-          const float now = max(0.f, id(weight).state),
-                      emptied = max(0.f, id(empty_weight_start) - now);
-          id(waste_collected) += emptied;  // litter and waste are now in the bin: Tray Full until it's emptied
-          id(litter_discarded) += max(0.f, id(litter_mass) - now);
-          id(litter_mass) = now;  // whatever stayed in the drum
-          id(waste_pending) = 0;
-          ESP_LOGI("empty_litter", "Emptied %.2f kg into the bin, %.2f kg left in the drum", emptied, now);
+      - globals.set:
+          id: litter_mass
+          value: !lambda return max(0.f, id(weight).state);
 
   - id: auto_clean
     then:

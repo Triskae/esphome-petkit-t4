@@ -19,7 +19,7 @@ The two buttons drive a menu shaped like the stock one. Each page shows an icon 
 | Bin Emptied | presses `Bin Emptied` | none: replaces stock page 18 (process 3, drum reset) |
 | Wi-Fi | shows the fallback AP QR code for 60 s; any button closes it | 17, starts the PetKit app pairing (page 27) |
 
-The menu closes after 10 s without a press, like the stock pages (timeout `0x2710` ms in the page table). It does not open while a cleaning, the litter emptying or an OTA runs, and closes if one starts. The actions keep their own safety checks. When `Clean` or `Empty Litter` refuses to start, from the menu, Home Assistant or an automatic clean, the display shows an alert icon and the first failing check for 5 s: Pet inside, Cover open, Bin removed, Bin full, Motor error, Blocked, Maintenance, Busy or Not level. The waste summary (drop icon and grams) only follows a cleaning that really ran; it used to show after a refused start too.
+The menu closes after 10 s without a press, like the stock pages (timeout `0x2710` ms in the page table). It does not open while a cleaning, the litter emptying or an OTA runs, and closes if one starts. The actions keep their own safety checks. When `Clean` or `Empty Litter` refuses to start, from the menu, Home Assistant or an automatic clean, the display shows an alert icon and the first failing check for 5 s: Pet inside, Cover open, Bin removed, Bin full, Motor error, Blocked, Maintenance, Busy or Not level.
 
 Differences with stock:
 - The stock drum reset (process 3) brings the drum back to its start position; `Level` already does that here, so the item is replaced by `Bin Emptied`, which otherwise needs Home Assistant.

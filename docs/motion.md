@@ -131,9 +131,9 @@ Not ported: the stock exit path.
 
 ### Fixed: no leveling after adding litter
 
-Seen on 6 December 2026 (19:53–19:59), with the second cleaning of a series pending: 3.9 kg of litter added in maintenance, then `End Maint.`. The exit updates the litter mass, but `Pet Inside` read `Pet Weight`, which is refreshed once a second: for up to a second it still showed the litter just added (3.93 kg) as a pet, and its 5 s `delayed_off` stretched that to 6 s. The leveling started by the exit was refused (pet inside), and when `Pet Inside` cleared, `auto_clean` saw the pending cleaning and planned it, so the drum stayed tilted with the flap open until the cleaning started 5 min later. `Pet Inside` now computes the weight itself (weight − litter mass − collected waste) instead of reading the sensor, so the exit levels at once; reaching level then runs `auto_clean`, which plans the pending cleaning as usual.
+Seen on 6 December 2026 (19:53–19:59), with the second cleaning of a series pending: 3.9 kg of litter added in maintenance, then `End Maint.`. The exit updates the litter mass, but `Pet Inside` read `Pet Weight`, which is refreshed once a second: for up to a second it still showed the litter just added (3.93 kg) as a pet, and its 5 s `delayed_off` stretched that to 6 s. The leveling started by the exit was refused (pet inside), and when `Pet Inside` cleared, `auto_clean` saw the pending cleaning and planned it, so the drum stayed tilted with the flap open until the cleaning started 5 min later. `Pet Inside` now computes the weight itself (weight − litter mass) instead of reading the sensor, so the exit levels at once; reaching level then runs `auto_clean`, which plans the pending cleaning as usual.
 
-The same change of weight could also plan a cleaning: `Pet Weight` going through the waste range (between `Clean Threshold` and `Pet Threshold`) while litter is poured sets `Clean Times` cleanings when none is pending. That range is now ignored in maintenance. Found by reading the code, not observed.
+The same change of weight could also plan a cleaning: `Pet Weight` going through the waste range (between `Clean Threshold` and `Pet Threshold`) while litter is poured sets `Clean Times` cleanings when none is pending. Found by reading the code, not observed; the waste range is gone since 0.13.
 
 ## Empty Litter
 
@@ -158,7 +158,7 @@ Interruptions:
 
 It doesn't start while cleaning, in maintenance, with `Tray Full` on, with a `Motor Error`, or with a pet, the cover or the bin. `level_if_needed`, the level release and the automatic cleaning keep out of its way while it runs.
 
-Bookkeeping, once back at level: the weight that left the drum is added to `Waste Collected` (it is in the bin now, so `Tray Full` usually turns on until `Bin Emptied`), the litter that left counts in `Litter Discarded`, and `Litter Mass` becomes what stayed in the drum. Refill with maintenance mode as usual: its exit records the new litter mass.
+Once back at level, `Litter Mass` takes the new [weight at rest](cleaning.md#weight-at-rest). Refill with maintenance mode as usual: its exit records it again.
 
 Stock also checks the flap and bin at the end (`dump_done HALL_OPEN err!`, `dump_done WASTEBOX_FULL!`); here the usual flap close check of the leveling tail covers the full bin.
 

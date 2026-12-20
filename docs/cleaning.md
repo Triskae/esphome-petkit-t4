@@ -1,6 +1,6 @@
 # Automatic cleaning decision
 
-## Clean After Every Visit (default)
+## Clean after every visit
 
 Like the stock firmware, a cleaning is planned after every valid visit, whether the pet left waste or not. The waste weight is not looked at.
 
@@ -17,17 +17,21 @@ Each repeat waits `Clean After` again, with `Clean Pending` on, before it starts
 
 `cleans_left` was spent when a cleaning was planned instead of when it started, so the repeat check (`cleans_left > 0`) failed one cleaning early: `Clean Times = N` gave N−1 cleanings followed by a pending clean that ended without cleaning, only leveling. Observed on 24 November 2026 with `Clean Times = 3`: two cleanings per visit, then a third `Clean Pending` that expired at 20:01 with no cleaning. `cleans_left` is now spent when `Clean` is turned on, so `Clean Times = N` gives N cleanings and no empty pending at the end.
 
-Turning `Clean After Every Visit` off restores the weight-based decision: a cleaning is planned only when the residual weight exceeds `Clean Threshold`.
-
 ## Why
 
 The stock firmware decides once, when the pet leaves, from the visit alone (`FUN_4011fc14`): visit duration, auto-clean settings and mode, minimum pet weight, interval since the last cleaning and do-not-disturb hours. None of its branches compares the weight after the visit with the weight before it. Its weight reference keeps tracking slow changes and also absorbs the deposit some tens of seconds after the visit, which does not matter since the cleaning request already exists.
 
-ESPHome used the residual weight instead. In practice it caused problems: the residual drifts by tens of grams (it sat between -15 and -22 g after cleanings on 27 October 2026, hiding part of an 18 g deposit), and an unexplained +35 g step without a visit armed a cleaning. Decisions based on the visit avoid both.
+ESPHome used the residual weight instead, and kept it as an option until 0.12. In practice it caused problems: the residual drifts by tens of grams (it sat between -15 and -22 g after cleanings on 27 October 2026, hiding part of an 18 g deposit), and an unexplained +35 g step without a visit armed a cleaning. Decisions based on the visit avoid both.
 
 Not ported from the stock decision: minimum interval between cleanings, do-not-disturb hours and the stock minimum pet weight (1.5 kg; `Pet Threshold` is used instead).
 
-Waste accounting (`Waste Collected`) still uses the weight; `Tray Full` also uses it, see below.
+## Weight at rest
+
+One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends, after `Empty Litter` and on `Bin Emptied`.
+
+Up to 0.12, `Waste Collected` was deduced from it (weight − litter mass) and turned `Tray Full` on above `Tray Capacity`. Litter added outside maintenance, or a drift of the scale, counted as waste: on 20 December 2026 it read 1008 g, above the 1 kg capacity, right after the bin was emptied, and blocked the cleanings. `Waste Collected`, `Litter Discarded`, `Tray Capacity`, `Clean Threshold`, `Clean After Every Visit` and `All Litter Removed` are gone.
+
+**After updating from 0.12 or earlier, press `Bin Emptied` once** with no pet inside: the saved litter mass doesn't include the bin content, which could otherwise read as a pet.
 
 ## Full waste bin
 
@@ -36,8 +40,8 @@ The stock firmware has no fill sensor: it infers a full bin when the waste flap 
 | Entity | Meaning |
 |---|---|
 | `Tray Close Failed` (diagnostic) | result of the last flap close: on when the tray motor stopped before the closed position (status position ≠ 9); the first failure reopens and closes the flap again, the second one sets the full state |
-| `Tray Full` | on when the flap failed to close (kept across reboots, cleared once the flap is seen closed, as stock) **or** `Waste Collected` ≥ `Tray Capacity` |
-| `Bin Emptied` (button) | to press once the bin is back in place, emptied or just shaken down: recomputes `Waste Collected` from the measured weight (weight − `Litter Mass`, so it stays about the same if the waste is still in the bin) and clears the full state. The bin must be in place, the cover closed and nothing on the litter, or the litter mass is thrown off. `Tray Full` stays on while `Waste Collected` ≥ `Tray Capacity` |
+| `Tray Full` | on when the flap failed to close (kept across reboots, cleared once the flap is seen closed, as stock) |
+| `Bin Emptied` (button) | to press once the bin is back in place: takes the weight at rest again and clears the full state. The bin must be in place, the cover closed and no pet inside |
 
 While `Tray Full` is on, no cleaning starts, automatic or manual. A cleaning already running can still resume after a pet interruption, so the drum is never left at dump. Leveling stays allowed.
 
@@ -48,6 +52,6 @@ Differences with the stock firmware:
 
   Neither firmware retries the close on a timer: no periodic close was found among the callers of the stock flap builder (`FUN_4011cc9c`). A close that pushes through the waste clears it too.
 - A close interrupted by the cover, the bin removal or maintenance is not counted as a full bin.
-- `Bin Emptied` is still needed for `Waste Collected`, which stock doesn't have, because removing the bin is not reported on every unit (`Bin` never changes on a T4-MAIN-V2.3).
+- `Bin Emptied` is still useful to take the weight at rest again without waiting for the next cleaning (until then a pet reads lighter by what was removed), because removing the bin is not reported on every unit (`Bin` never changes on a T4-MAIN-V2.3).
 
 Validated on hardware with an object blocking the flap (retry, then `Tray Full`, see [motion.md](motion.md#abnormal-stops)); not yet with a really full bin. Don't block the flap by hand to test it.

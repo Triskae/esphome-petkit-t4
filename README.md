@@ -60,7 +60,6 @@ Extra features:
 - Bottom (ok) button, menu closed: Maintenance done / Level the litter
 - Advanced status displaying, QR code with a Wi-Fi AP connection shortcut (also from the menu)
 - Quieter functioning
-- Collected waste amount tracking
 - Beep after reaching set amount of litter in maintenance mode
 - `Block Movement` switch, and additional safety checks compared to the stock fw (weight, cover, bin, pet presence)
 - Optional [Improv-BLE](https://improv-wifi.com) support
@@ -68,7 +67,7 @@ Extra features:
 
 ## Automatic cleaning
 
-By default (`Clean After Every Visit`), a cleaning is planned after every visit of at least 15 s, whether the pet left waste or not, as the stock firmware does; the waste weight is not looked at. Turning the switch off restores the weight-based decision (`Clean Threshold`).
+A cleaning is planned after every visit of at least 15 s, whether the pet left waste or not, as the stock firmware does; the waste weight is not looked at.
 
 The cleaning starts `Clean After` minutes after the visit. The delay restarts each time `Approach` clears, and the cleaning waits for the pet to leave if it is still in front or inside ([details](docs/motion.md#fixed-pending-clean-dropped-when-a-pet-is-in-front)). Details and comparison with the stock decision: [docs/cleaning.md](docs/cleaning.md).
 
@@ -98,7 +97,7 @@ Motor statuses reported by the MCU are decoded and exposed as diagnostic sensors
 
 ## Full waste bin and motor errors
 
-The stock firmware has no fill sensor: it infers a full bin when the waste flap fails to close. This firmware does the same: the first failed close reopens and closes the flap again, the second one turns `Tray Full` on. `Tray Full` stays on until the `Bin Emptied` button is pressed, and no cleaning, automatic or manual, starts meanwhile ([details](docs/cleaning.md#full-waste-bin)).
+The stock firmware has no fill sensor: it infers a full bin when the waste flap fails to close. This firmware does the same: the first failed close reopens and closes the flap again, the second one turns `Tray Full` on. The weight plays no part in it: a single scale weighs the litter, the drum and the bin together, so it can't tell waste from litter. `Tray Full` stays on until the flap is seen closed or the `Bin Emptied` button is pressed, and no cleaning, automatic or manual, starts meanwhile ([details](docs/cleaning.md#full-waste-bin)).
 
 Other abnormal motor stops are handled as stock ([details](docs/motion.md#abnormal-stops)):
 
@@ -139,7 +138,7 @@ Cleaning ([docs/cleaning.md](docs/cleaning.md)):
 * [x] Auto cleaning start (a.k.a. non-kitten mode)
 * [x] Clean after every visit, as stock, instead of on waste weight
 * [x] A pending clean waits for the pet to leave instead of being dropped
-* [x] Full waste bin detected from a failed flap close, cleanings blocked until `Bin Emptied`
+* [x] Full waste bin detected from a failed flap close, cleanings blocked until the flap closes or `Bin Emptied`
 * [ ] Minimum interval between two cleanings
 * [ ] Do-not-disturb hours
 * [ ] Stock minimum pet weight of 1.5 kg (`Pet Threshold`, 1 kg, is used instead)
@@ -164,7 +163,7 @@ Motion ([docs/motion.md](docs/motion.md)):
 Local controls ([docs/menu.md](docs/menu.md)):
 * [x] Local menu like stock: Menu steps through the items, OK starts the selected one, closes after 10 s without a press
 * [x] Menu items call the same switches and buttons as Home Assistant, so every safety check applies
-* [x] A refused Clean or Empty Litter shows why on the display (pet, cover, bin, full bin, motor error…); the waste summary only follows a real cleaning
+* [x] A refused Clean or Empty Litter shows why on the display (pet, cover, bin, full bin, motor error…)
 * [x] The Maintenance item reads "End Maint." while maintenance is on, since OK ends it
 * [x] `Bin Emptied` in the menu instead of the stock drum reset (which `Level` already covers)
 * [x] Wi-Fi item shows the fallback AP QR code (stock starts the PetKit app pairing)
@@ -190,7 +189,7 @@ Weight ([docs/stock-calibration.md](docs/stock-calibration.md)):
 * [ ] Use the extracted values for the weight (stock two-range conversion; validate with known masses before replacing the current calibration)
 * [ ] Automated calibration
 * [ ] Residual weight sits around -15 to -22 g after cleanings
-* [ ] Weight reference rebasing like stock, with the deposit measured when the pet leaves. Low priority: cleanings no longer depend on the weight, only `Waste Collected` would benefit (a read-only simulation was tried and removed, commit `86c2ef6`)
+* [ ] Weight reference rebasing like stock, with the deposit measured when the pet leaves. Low priority: cleanings and `Tray Full` don't depend on the weight (a read-only simulation was tried and removed, commit `86c2ef6`)
 * [ ] Detect the waste bin removal (not reported on T4-MAIN-V2.3; `Bin Emptied` button meanwhile)
 
 Pets:
