@@ -9,7 +9,7 @@ esphome:
   friendly_name: Petkit T4
   project:
     name: egormanga.esphome-petkit-t4
-    version: 0.13.0
+    version: 0.14.0
   platformio_options:
     board_upload.maximum_size: 0x800000
 
@@ -368,6 +368,13 @@ globals:
   - id: litter_mass  # weight at rest, bin content included: what Pet Weight and Pet Inside are measured from
     type: float
     restore_value: yes
+
+  - id: rest_weight  # weight at the start of the current stable window (see the weight reference interval)
+    type: float
+    initial_value: NAN
+
+  - id: rest_since  # millis() at the start of that window
+    type: uint32_t
 
   - id: cleans_left
     type: int
@@ -767,6 +774,7 @@ binary_sensor:
       name: Tray Close Failed
       entity_category: diagnostic
     link_lost:
+      id: link_lost
       name: MCU Link Lost
       entity_category: diagnostic
     handshake:
@@ -2002,6 +2010,34 @@ interval:
         if (${busy} ||
             millis() - id(menu_at) >= (id(menu_page) == ${menu_wifi_qr} ? 60000u : 10000u))
           id(menu_page) = 0;
+
+  # Weight reference, as stock (0x40120c35..0x40120d8c): a stable weight becomes the new weight at rest after 201 samples
+  # (18 s), or 3501 (308 s) when it is 300 g or more above it. A pet that doesn't move for 10 min is a load, not a pet.
+  - interval: 1s
+    then:
+      lambda: |-
+        const uint32_t now = millis();
+        const bool pet = id(pet_inside).state;
+        const float current = max(0.f, id(weight).state);
+        if (!id(weight).has_state() || id(link_lost).state || id(cover).state || id(bin).state || id(approach).state ||
+            id(drum_level).state || id(level_needed) || id(maintenance).state || ${busy} ||
+            !(fabsf(current - id(rest_weight)) < (pet ? .08f : .1f))) {
+          id(rest_weight) = current;
+          id(rest_since) = now;
+          return;
+        }
+        const float gain = current - id(litter_mass);
+        if (fabsf(gain) < .01f ||  // not in stock, which keeps it in RAM: spares the flash
+            now - id(rest_since) < (pet ? 600000u : gain >= .3f ? 308000u : 18000u)) return;
+        if (pet) {  // it may still be a sleeping pet: plan no cleaning, and drop the planned ones
+          id(visit_started_at) = now;
+          id(visit_clean) = false;
+          id(cleans_left) = 0;
+          id(clean_if_needed).stop();
+        }
+        ESP_LOGI("weight", "Weight at rest: %.3f -> %.3f kg", id(litter_mass), current);
+        id(litter_mass) = current;
+        id(rest_since) = now;
 
   - interval: 1h  # stock reboots the MCU when its last reboot is 7 days old (604800 s)
     then:
