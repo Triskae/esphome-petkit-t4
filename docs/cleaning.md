@@ -29,7 +29,7 @@ Not ported from the stock decision: minimum interval between cleanings, do-not-d
 
 One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends, after `Empty Litter` and on `Bin Emptied`.
 
-Up to 0.12, `Waste Collected` was deduced from it (weight − litter mass) and turned `Tray Full` on above `Tray Capacity`. Litter added outside maintenance, or a drift of the scale, counted as waste: on 20 December 2026 it read 1008 g, above the 1 kg capacity, right after the bin was emptied, and blocked the cleanings. `Waste Collected`, `Litter Discarded`, `Tray Capacity`, `Clean Threshold`, `Clean After Every Visit` and `All Litter Removed` are gone.
+Up to 0.12, `Waste Collected` was deduced from it (weight − litter mass) and turned `Tray Full` on above `Tray Capacity`. Litter added outside maintenance, or a drift of the scale, counted as waste, and the amount could be far off: on 20 December 2026 it read about 1.1 kg when emptying the bin removed 2.6 kg. `Waste Collected`, `Litter Discarded`, `Tray Capacity`, `Clean Threshold`, `Clean After Every Visit` and `All Litter Removed` are gone.
 
 **After updating from 0.12 or earlier, press `Bin Emptied` once** with no pet inside: the saved litter mass doesn't include the bin content, which could otherwise read as a pet.
 
