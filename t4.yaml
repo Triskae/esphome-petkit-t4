@@ -9,7 +9,7 @@ esphome:
   friendly_name: Petkit T4
   project:
     name: egormanga.esphome-petkit-t4
-    version: 0.14.0
+    version: 0.14.1
   platformio_options:
     board_upload.maximum_size: 0x800000
 
@@ -140,6 +140,8 @@ substitutions:
   menu_empty_confirm: '8'
   # A drum move, a cleaning or the litter emptying is running: the menu stays closed meanwhile
   busy: 'id(ota_state) || id(clean).state || id(empty_litter).state'
+  # A weight that stays the same for 10 min is a load, not a pet (as stock)
+  motionless: '600000u'
 
 qr_code:
   id: qrcode_ap
@@ -376,6 +378,9 @@ globals:
 
   - id: rest_since  # millis() at the start of that window
     type: uint32_t
+
+  - id: maintenance_ran  # a refused start has nothing to undo
+    type: bool
 
   - id: cleans_left
     type: int
@@ -1237,6 +1242,9 @@ switch:
           - binary_sensor.is_off: drum_up
           - binary_sensor.is_off: drum_level  # starts from level, so stock's alignment step isn't needed
         then:
+          - globals.set:
+              id: maintenance_ran
+              value: 'true'
           - if:
               condition:
                 not:
@@ -1272,21 +1280,29 @@ switch:
           - delay: 0s  # yield
           - switch.turn_off: maintenance
     turn_off_action:
-      - script.stop: maintenance_timeout
-      - pkt4_mcu.motor:
-          motor: drum
-          mode: stop
-      - if:
-          condition:
-            binary_sensor.is_off: cover
-          then:
-            globals.set:
-              id: litter_mass
-              value: !lambda return max(0.f, id(weight).state);
-      - globals.set:
-          id: level_needed
-          value: 'true'
-      - script.execute: level_if_needed
+      if:
+        condition:
+          lambda: return id(maintenance_ran);
+        then:
+          - globals.set:
+              id: maintenance_ran
+              value: 'false'
+          - script.stop: maintenance_timeout
+          - pkt4_mcu.motor:
+              motor: drum
+              mode: stop
+          - if:
+              all:
+                - binary_sensor.is_off: cover
+                - lambda: return id(weight).has_state();
+              then:
+                globals.set:
+                  id: litter_mass
+                  value: !lambda return max(0.f, id(weight).state);
+          - globals.set:
+              id: level_needed
+              value: 'true'
+          - script.execute: level_if_needed
 
   - platform: template
     id: empty_litter
@@ -1557,8 +1573,8 @@ script:
             lambda: return id(maintenance_timeout_min).state > 0;
           then:
             - delay: !lambda return id(maintenance_timeout_min).state*60000;
-            - wait_until:  # cover open: still refilling; the exit records the litter mass, which needs it closed
-                binary_sensor.is_off: cover
+            - wait_until:  # nobody is there to see a pet inside, and the exit records the litter mass
+                lambda: return millis() - id(rest_since) >= ${motionless} && fabsf(id(weight).state - id(rest_weight)) < .08f;
             - if:
                 condition:
                   switch.is_on: maintenance
@@ -1727,9 +1743,17 @@ script:
 
   - id: bin_emptied
     then:
-      - globals.set:
-          id: litter_mass
-          value: !lambda return max(0.f, id(weight).state);
+      - if:
+          condition:
+            lambda: |-
+              return id(weight).has_state() && !id(approach).state &&
+                     (!id(pet_inside).state || millis() - id(rest_since) >= ${motionless});
+          then:
+            globals.set:
+              id: litter_mass
+              value: !lambda return max(0.f, id(weight).state);
+          else:
+            script.execute: show_refusal
       - globals.set:
           id: bin_full
           value: 'false'
@@ -1832,27 +1856,7 @@ script:
                       - globals.set:
                           id: empty_step
                           value: '-1'
-      - if:
-          condition:
-            lambda: return id(empty_step) == 7;
-          then:
-            script.execute: empty_litter_done
       - switch.turn_off: empty_litter
-
-  - id: empty_litter_done  # once back at level: take the new weight at rest
-    mode: single
-    then:
-      - wait_until:
-          condition:
-            all:
-              - binary_sensor.is_off: drum_level
-              - binary_sensor.is_off: cover
-              - lambda: return !id(level_needed);
-          timeout: 5min
-      - delay: 5s  # let the weight settle
-      - globals.set:
-          id: litter_mass
-          value: !lambda return max(0.f, id(weight).state);
 
   - id: auto_clean
     then:
@@ -1966,7 +1970,7 @@ script:
             level: WARN
             format: "MCU reboot postponed: not idle"
 
-  - id: show_refusal  # Clean or Empty Litter refused to start: keep the first failing check for the display
+  - id: show_refusal  # Clean, Empty Litter or Bin Emptied refused: keep the first failing check for the display
     then:
       - lambda: |-
           int reason = 0;  // indexes the display's reasons[]
@@ -2014,22 +2018,28 @@ interval:
 
   # Weight reference, as stock (0x40120c35..0x40120d8c): a stable weight becomes the new weight at rest after 201 samples
   # (18 s), or 3501 (308 s) when it is 300 g or more above it. A pet that doesn't move for 10 min is a load, not a pet.
+  # In maintenance, or with a pet and the drum not level, the stable time is only measured: for the end of a forgotten
+  # maintenance and for Bin Emptied.
   - interval: 1s
     then:
       lambda: |-
         const uint32_t now = millis();
         const bool pet = id(pet_inside).state;
+        const bool in_maintenance = id(maintenance).state;
+        const bool level = !id(drum_level).state && !id(level_needed);
         const float current = max(0.f, id(weight).state);
+        const float tolerance = pet || in_maintenance ? .08f : .1f;  // Pet Inside is always off in maintenance
         if (!id(weight).has_state() || id(link_lost).state || id(cover).state || id(bin).state || id(approach).state ||
-            id(drum_level).state || id(level_needed) || id(maintenance).state || ${busy} ||
-            !(fabsf(current - id(rest_weight)) < (pet ? .08f : .1f))) {
+            ${busy} || (!level && !pet && !in_maintenance) ||
+            !(fabsf(current - id(rest_weight)) < tolerance)) {
           id(rest_weight) = current;
           id(rest_since) = now;
           return;
         }
+        if (in_maintenance || !level) return;
         const float gain = current - id(litter_mass);
         if (fabsf(gain) < .01f ||  // not in stock, which keeps it in RAM: spares the flash
-            now - id(rest_since) < (pet ? 600000u : gain >= .3f ? 308000u : 18000u)) return;
+            now - id(rest_since) < (pet ? ${motionless} : gain >= .3f ? 308000u : 18000u)) return;
         if (pet) {  // it may still be a sleeping pet: plan no cleaning, and drop the planned ones
           id(visit_started_at) = now;
           id(visit_clean) = false;

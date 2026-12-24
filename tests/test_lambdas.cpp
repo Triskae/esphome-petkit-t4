@@ -183,7 +183,7 @@ TEST(moving_cat_never_becomes_the_reference) {
 
 TEST(weight_is_not_followed_when_unreliable) {
 	for (auto sensor : {&Entities::link_lost, &Entities::cover, &Entities::bin, &Entities::approach, &Entities::drum_level,
-	                    &Entities::maintenance, &Entities::clean, &Entities::empty_litter}) {
+	                    &Entities::clean, &Entities::empty_litter}) {
 		Litter t4;
 		t4.change_weight(5.1f);
 		(t4.*sensor)->state = true;
@@ -205,6 +205,25 @@ TEST(weight_is_not_followed_when_unreliable) {
 	}
 }
 
+TEST(weight_is_not_followed_in_maintenance) {
+	Litter t4;
+	t4.maintenance->state = true;  // the drum is still level when it starts
+	t4.change_weight(5.1f);
+	t4.rest(1000);
+	CHECK(near(t4.litter_mass, 7.7f));
+	t4.drum_level->state = true;
+	t4.rest(1000);
+	CHECK(near(t4.litter_mass, 7.7f));
+	t4.maintenance->state = false;  // the exit asks for a leveling
+	t4.level_needed = true;
+	t4.rest(10);
+	t4.drum_level->state = t4.level_needed = false;
+	t4.rest(17);
+	CHECK(near(t4.litter_mass, 7.7f));
+	t4.rest(2);
+	CHECK(near(t4.litter_mass, 5.1f));
+}
+
 TEST(weight_reference_survives_the_clock_wrap) {
 	Litter t4;
 	clock_ms = UINT32_MAX - 10000;
@@ -213,6 +232,77 @@ TEST(weight_reference_survives_the_clock_wrap) {
 	CHECK(near(t4.litter_mass, 7.7f));
 	t4.rest(1);
 	CHECK(near(t4.litter_mass, 5.1f));
+}
+
+TEST(bin_emptied_takes_the_weight_at_once) {
+	Litter t4;
+	t4.change_weight(5.1f);
+	CHECK(t4.bin_emptied_takes_weight());
+	t4.weight->state = NAN;  // no weight yet
+	CHECK(!t4.bin_emptied_takes_weight());
+}
+
+TEST(bin_emptied_keeps_seeing_the_pet) {
+	for (auto sensor : {&Entities::approach, &Entities::pet_inside}) {
+		Litter t4;
+		t4.change_weight(7.7f + 6.4f);
+		(t4.*sensor)->state = true;
+		t4.rest(60);
+		CHECK(!t4.bin_emptied_takes_weight());
+		t4.show_refusal();
+		CHECK(t4.shown().text == "Pet inside");
+	}
+}
+
+TEST(bin_emptied_accepts_a_motionless_load_with_the_drum_tilted) {
+	Litter t4;
+	t4.drum_level->state = t4.level_needed = true;
+	t4.pet_inside->state = true;
+	t4.change_weight(12.7f);
+	t4.rest(600);
+	CHECK(!t4.bin_emptied_takes_weight());
+	t4.rest(1);
+	CHECK(t4.bin_emptied_takes_weight());
+	CHECK(near(t4.litter_mass, 7.7f));  // never by itself
+}
+
+TEST(forgotten_maintenance_ends_once_nothing_moves) {
+	Litter t4;
+	t4.maintenance->state = t4.drum_level->state = true;
+	t4.change_weight(12.7f);  // 5 kg of litter added
+	t4.rest(300);
+	for (int i = 0; i < 10; i++) {  // a cat, as on 24 December 2026: 6.37 to 6.52 kg within a minute
+		t4.weight->state = 12.7f + (i % 2 ? 6.37f : 6.52f);
+		t4.rest(60);
+		CHECK(!t4.maintenance_may_end());
+	}
+	t4.weight->state = 12.7f;
+	t4.rest(600);
+	CHECK(!t4.maintenance_may_end());
+	t4.rest(1);
+	CHECK(t4.maintenance_may_end());
+	CHECK(near(t4.litter_mass, 7.7f));  // left to the exit
+	t4.weight->state = 12.7f + 6.4f;  // a cat jumps in before the next weight check
+	CHECK(!t4.maintenance_may_end());
+}
+
+TEST(steps_of_90_g_are_moves_in_maintenance) {
+	Litter t4;
+	t4.maintenance->state = true;
+	for (int i = 0; i < 100; i++) {
+		t4.weight->state = i % 2 ? 7.7f : 7.79f;
+		t4.rest(10);
+	}
+	CHECK(!t4.maintenance_may_end());
+}
+
+TEST(forgotten_maintenance_waits_when_the_weight_is_unreliable) {
+	for (auto sensor : {&Entities::cover, &Entities::approach, &Entities::link_lost}) {
+		Litter t4;
+		t4.maintenance->state = (t4.*sensor)->state = true;
+		t4.rest(1000);
+		CHECK(!t4.maintenance_may_end());
+	}
 }
 
 // Pet, refusals, menu

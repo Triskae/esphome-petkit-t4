@@ -125,7 +125,7 @@ Stock recipe 9 (`FUN_4011d998`, branch `0x4011dfaf`): make sure the waste flap i
 
 With the flap closed, maintenance never drops anything into the waste bin, so it stays allowed when `Tray Full` is on.
 
-Stock recipe 9 ends with a 900 s pause (`FUN_4011c5dc(1,3,900000)`, literal `0x4010a4dc = 0x000dbba0`). What the stock firmware does when that pause ends (pause subtype 3) has not been traced. `Maintenance Timeout` (default 15 min, the stock duration) turns `Maintenance` off by itself once it has been on that long, so a forgotten maintenance doesn't keep the drum tilted and the automatic cleaning blocked overnight. If the cover is open when the time is up, it waits for the cover to close, since the exit records the litter mass. The exit is the usual one (stop, litter mass, leveling via smooth). `0` keeps maintenance on until it is turned off, as before.
+Stock recipe 9 ends with a 900 s pause (`FUN_4011c5dc(1,3,900000)`, literal `0x4010a4dc = 0x000dbba0`). What the stock firmware does when that pause ends (pause subtype 3) has not been traced. `Maintenance Timeout` (default 15 min, the stock duration) turns `Maintenance` off by itself once it has been on that long, so a forgotten maintenance doesn't keep the drum tilted and the automatic cleaning blocked overnight. The exit records the litter mass and nobody may be there to see a pet inside, so when the time is up it first waits for 10 min with the cover closed, no `Approach` and a stable weight, counted from the last move. The exit is the usual one (stop, litter mass, leveling via smooth). `0` keeps maintenance on until it is turned off, as before.
 
 Not ported: the stock exit path.
 
@@ -158,7 +158,7 @@ Interruptions:
 
 It doesn't start while cleaning, in maintenance, with `Tray Full` on, with a `Motor Error`, or with a pet, the cover or the bin. `level_if_needed`, the level release and the automatic cleaning keep out of its way while it runs.
 
-Once back at level, `Litter Mass` takes the new [weight at rest](cleaning.md#weight-at-rest). Refill with maintenance mode as usual: its exit records it again.
+Once back at level, `Litter Mass` follows the new [weight at rest](cleaning.md#weight-at-rest). Refill with maintenance mode as usual: its exit records it again.
 
 Stock also checks the flap and bin at the end (`dump_done HALL_OPEN err!`, `dump_done WASTEBOX_FULL!`); here the usual flap close check of the leveling tail covers the full bin.
 
