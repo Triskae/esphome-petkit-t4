@@ -189,8 +189,8 @@ Weight ([docs/stock-calibration.md](docs/stock-calibration.md)):
 * [ ] Use the extracted values for the weight (stock two-range conversion; validate with known masses before replacing the current calibration)
 * [ ] Automated calibration
 * [ ] Residual weight sits around -15 to -22 g after cleanings
-* [ ] Weight reference rebasing like stock, with the deposit measured when the pet leaves. Low priority: cleanings and `Tray Full` don't depend on the weight (a read-only simulation was tried and removed, commit `86c2ef6`)
-* [ ] Detect the waste bin removal (not reported on T4-MAIN-V2.3; `Bin Emptied` button meanwhile)
+* [x] Weight reference rebasing like stock: no button to press after emptying the bin ([details](docs/cleaning.md#weight-at-rest))
+* [ ] Detect the waste bin removal (not reported on T4-MAIN-V2.3; not needed for the weight, which follows by itself)
 
 Pets:
 * [ ] Pet weight saving

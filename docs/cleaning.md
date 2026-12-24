@@ -27,7 +27,19 @@ Not ported from the stock decision: minimum interval between cleanings, do-not-d
 
 ## Weight at rest
 
-One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends, after `Empty Litter` and on `Bin Emptied`.
+One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends, after `Empty Litter` and on `Bin Emptied`, and by itself once the weight is stable, as stock does (`0x40120c35..0x40120d8c`), so emptying the bin needs no button:
+
+| Weight, compared with the weight at rest | Taken again after | Stock |
+|---|---|---|
+| lower (bin removed or emptied), or less than 300 g higher | 18 s | 201 samples at 11.35/s |
+| 300 g higher or more, below `Pet Threshold` (bin put back, litter added) | 308 s | 3501 samples |
+| `Pet Inside` on, but the weight doesn't move (heavy bin put back, litter box lifted then put down) | 10 min | 600000 ms without a step of 80 g |
+
+Stable means within 100 g of the start of the window, 80 g with `Pet Inside` on; stock compares successive samples, which a slow drift can pass. Nothing is counted with the cover open, the bin reported out, `Approach` on, the drum moving or not level, in maintenance, or with `MCU Link Lost` on (the last weight is frozen).
+
+A pet asleep for 10 min looks like a load too, for stock as well. So that case never plans a cleaning and drops the planned ones; the next visit plans one as usual.
+
+Differences under 10 g are ignored. Stock takes any, but keeps its reference in RAM; here it is saved in flash.
 
 Up to 0.12, `Waste Collected` was deduced from it (weight − litter mass) and turned `Tray Full` on above `Tray Capacity`. Litter added outside maintenance, or a drift of the scale, counted as waste, and the amount could be far off: on 20 December 2026 it read about 1.1 kg when emptying the bin removed 2.6 kg. `Waste Collected`, `Litter Discarded`, `Tray Capacity`, `Clean Threshold`, `Clean After Every Visit` and `All Litter Removed` are gone.
 
@@ -52,6 +64,6 @@ Differences with the stock firmware:
 
   Neither firmware retries the close on a timer: no periodic close was found among the callers of the stock flap builder (`FUN_4011cc9c`). A close that pushes through the waste clears it too.
 - A close interrupted by the cover, the bin removal or maintenance is not counted as a full bin.
-- `Bin Emptied` is still useful to take the weight at rest again without waiting for the next cleaning (until then a pet reads lighter by what was removed), because removing the bin is not reported on every unit (`Bin` never changes on a T4-MAIN-V2.3).
+- `Bin Emptied` is optional: it takes the weight at rest again at once instead of after the delays [above](#weight-at-rest), which are needed because removing the bin is not reported on every unit (`Bin` never changes on a T4-MAIN-V2.3).
 
 Validated on hardware with an object blocking the flap (retry, then `Tray Full`, see [motion.md](motion.md#abnormal-stops)); not yet with a really full bin. Don't block the flap by hand to test it.
