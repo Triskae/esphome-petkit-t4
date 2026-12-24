@@ -27,7 +27,7 @@ Not ported from the stock decision: minimum interval between cleanings, do-not-d
 
 ## Weight at rest
 
-One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends, after `Empty Litter` and on `Bin Emptied`, and by itself once the weight is stable, as stock does (`0x40120c35..0x40120d8c`), so emptying the bin needs no button:
+One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that total with no pet inside, bin content included, and `Pet Weight` and `Pet Inside` are measured from it. It is taken again when a cleaning starts, when maintenance ends and on `Bin Emptied`, and by itself once the weight is stable, as stock does (`0x40120c35..0x40120d8c`), so emptying the bin needs no button:
 
 | Weight, compared with the weight at rest | Taken again after | Stock |
 |---|---|---|
@@ -36,6 +36,13 @@ One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that t
 | `Pet Inside` on, but the weight doesn't move (heavy bin put back, litter box lifted then put down) | 10 min | 600000 ms without a step of 80 g |
 
 Stable means within 100 g of the start of the window, 80 g with `Pet Inside` on; stock compares successive samples, which a slow drift can pass. Nothing is counted with the cover open, the bin reported out, `Approach` on, the drum moving or not level, in maintenance, or with `MCU Link Lost` on (the last weight is frozen).
+
+A pet inside must not become part of the weight at rest, or `Pet Inside` stays off and the drum may move with it. `Approach` alone can't tell: it only sees a pet at the entrance, and goes off once it sits inside. So:
+- `Bin Emptied` leaves the weight at rest alone with `Approach` or `Pet Inside` on, unless the weight hasn't moved for 10 min;
+- a maintenance ended by its timeout first waits for 10 min without a move ([details](motion.md#maintenance-before--after));
+- a refused `Maintenance` changes nothing.
+
+Turning `Maintenance` off takes the weight at once, since the litter just added can't be told from a pet: check that no pet is inside.
 
 A pet asleep for 10 min looks like a load too, for stock as well. So that case never plans a cleaning and drops the planned ones; the next visit plans one as usual.
 
