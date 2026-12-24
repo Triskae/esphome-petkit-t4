@@ -237,8 +237,9 @@ TEST(weight_reference_survives_the_clock_wrap) {
 TEST(bin_emptied_takes_the_weight_at_once) {
 	Litter t4;
 	t4.change_weight(5.1f);
-	t4.bin_emptied();
-	CHECK(near(t4.litter_mass, 5.1f));
+	CHECK(t4.bin_emptied_takes_weight());
+	t4.weight->state = NAN;  // no weight yet
+	CHECK(!t4.bin_emptied_takes_weight());
 }
 
 TEST(bin_emptied_keeps_seeing_the_pet) {
@@ -247,9 +248,9 @@ TEST(bin_emptied_keeps_seeing_the_pet) {
 		t4.change_weight(7.7f + 6.4f);
 		(t4.*sensor)->state = true;
 		t4.rest(60);
-		t4.bin_emptied();
-		CHECK(near(t4.litter_mass, 7.7f));
-		CHECK(t4.pet_weighs());
+		CHECK(!t4.bin_emptied_takes_weight());
+		t4.show_refusal();
+		CHECK(t4.shown().text == "Pet inside");
 	}
 }
 
@@ -259,19 +260,10 @@ TEST(bin_emptied_accepts_a_motionless_load_with_the_drum_tilted) {
 	t4.pet_inside->state = true;
 	t4.change_weight(12.7f);
 	t4.rest(600);
-	t4.bin_emptied();
-	CHECK(near(t4.litter_mass, 7.7f));
+	CHECK(!t4.bin_emptied_takes_weight());
 	t4.rest(1);
+	CHECK(t4.bin_emptied_takes_weight());
 	CHECK(near(t4.litter_mass, 7.7f));  // never by itself
-	t4.bin_emptied();
-	CHECK(near(t4.litter_mass, 12.7f));
-}
-
-TEST(unknown_weight_is_never_taken) {
-	Litter t4;
-	t4.weight->state = NAN;
-	t4.bin_emptied();
-	CHECK(near(t4.litter_mass, 7.7f));
 }
 
 TEST(forgotten_maintenance_ends_once_nothing_moves) {
@@ -290,6 +282,18 @@ TEST(forgotten_maintenance_ends_once_nothing_moves) {
 	t4.rest(1);
 	CHECK(t4.maintenance_may_end());
 	CHECK(near(t4.litter_mass, 7.7f));  // left to the exit
+	t4.weight->state = 12.7f + 6.4f;  // a cat jumps in before the next weight check
+	CHECK(!t4.maintenance_may_end());
+}
+
+TEST(steps_of_90_g_are_moves_in_maintenance) {
+	Litter t4;
+	t4.maintenance->state = true;
+	for (int i = 0; i < 100; i++) {
+		t4.weight->state = i % 2 ? 7.7f : 7.79f;
+		t4.rest(10);
+	}
+	CHECK(!t4.maintenance_may_end());
 }
 
 TEST(forgotten_maintenance_waits_when_the_weight_is_unreliable) {

@@ -35,10 +35,10 @@ One scale weighs everything: litter, drum and waste bin. `Litter Mass` is that t
 | 300 g higher or more, below `Pet Threshold` (bin put back, litter added) | 308 s | 3501 samples |
 | `Pet Inside` on, but the weight doesn't move (heavy bin put back, litter box lifted then put down) | 10 min | 600000 ms without a step of 80 g |
 
-Stable means within 100 g of the start of the window, 80 g with `Pet Inside` on; stock compares successive samples, which a slow drift can pass. Nothing is counted with the cover open, the bin reported out, `Approach` on, the drum moving or not level, in maintenance, or with `MCU Link Lost` on (the last weight is frozen).
+Stable means within 100 g of the start of the window, 80 g with `Pet Inside` on or in maintenance; stock compares successive samples, which a slow drift can pass. Nothing is counted with the cover open, the bin reported out, `Approach` on, the drum moving or not level, in maintenance, or with `MCU Link Lost` on (the last weight is frozen).
 
 A pet inside must not become part of the weight at rest, or `Pet Inside` stays off and the drum may move with it. `Approach` alone can't tell: it only sees a pet at the entrance, and goes off once it sits inside. So:
-- `Bin Emptied` leaves the weight at rest alone with `Approach` or `Pet Inside` on, unless the weight hasn't moved for 10 min;
+- `Bin Emptied` leaves the weight at rest alone with `Approach` on, or with `Pet Inside` on unless the weight hasn't moved for 10 min, and says so on the display. If litter added with the drum tilted reads as a pet and keeps it from leveling, press it after these 10 min;
 - a maintenance ended by its timeout first waits for 10 min without a move ([details](motion.md#maintenance-before--after));
 - a refused `Maintenance` changes nothing.
 

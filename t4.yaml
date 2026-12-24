@@ -9,7 +9,7 @@ esphome:
   friendly_name: Petkit T4
   project:
     name: egormanga.esphome-petkit-t4
-    version: 0.14.0
+    version: 0.14.1
   platformio_options:
     board_upload.maximum_size: 0x800000
 
@@ -1574,7 +1574,7 @@ script:
           then:
             - delay: !lambda return id(maintenance_timeout_min).state*60000;
             - wait_until:  # nobody is there to see a pet inside, and the exit records the litter mass
-                lambda: return millis() - id(rest_since) >= ${motionless};
+                lambda: return millis() - id(rest_since) >= ${motionless} && fabsf(id(weight).state - id(rest_weight)) < .08f;
             - if:
                 condition:
                   switch.is_on: maintenance
@@ -1743,10 +1743,17 @@ script:
 
   - id: bin_emptied
     then:
-      - lambda: |-
-          const bool pet = id(approach).state || id(pet_inside).state;
-          if (id(weight).has_state() && (!pet || millis() - id(rest_since) >= ${motionless}))
-            id(litter_mass) = max(0.f, id(weight).state);
+      - if:
+          condition:
+            lambda: |-
+              return id(weight).has_state() && !id(approach).state &&
+                     (!id(pet_inside).state || millis() - id(rest_since) >= ${motionless});
+          then:
+            globals.set:
+              id: litter_mass
+              value: !lambda return max(0.f, id(weight).state);
+          else:
+            script.execute: show_refusal
       - globals.set:
           id: bin_full
           value: 'false'
@@ -1963,7 +1970,7 @@ script:
             level: WARN
             format: "MCU reboot postponed: not idle"
 
-  - id: show_refusal  # Clean or Empty Litter refused to start: keep the first failing check for the display
+  - id: show_refusal  # Clean, Empty Litter or Bin Emptied refused: keep the first failing check for the display
     then:
       - lambda: |-
           int reason = 0;  // indexes the display's reasons[]
@@ -2021,9 +2028,10 @@ interval:
         const bool in_maintenance = id(maintenance).state;
         const bool level = !id(drum_level).state && !id(level_needed);
         const float current = max(0.f, id(weight).state);
+        const float tolerance = pet || in_maintenance ? .08f : .1f;  // Pet Inside is always off in maintenance
         if (!id(weight).has_state() || id(link_lost).state || id(cover).state || id(bin).state || id(approach).state ||
             ${busy} || (!level && !pet && !in_maintenance) ||
-            !(fabsf(current - id(rest_weight)) < (pet ? .08f : .1f))) {
+            !(fabsf(current - id(rest_weight)) < tolerance)) {
           id(rest_weight) = current;
           id(rest_since) = now;
           return;

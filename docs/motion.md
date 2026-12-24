@@ -158,7 +158,7 @@ Interruptions:
 
 It doesn't start while cleaning, in maintenance, with `Tray Full` on, with a `Motor Error`, or with a pet, the cover or the bin. `level_if_needed`, the level release and the automatic cleaning keep out of its way while it runs.
 
-Once back at level, `Litter Mass` takes the new [weight at rest](cleaning.md#weight-at-rest). Refill with maintenance mode as usual: its exit records it again.
+Once back at level, `Litter Mass` follows the new [weight at rest](cleaning.md#weight-at-rest). Refill with maintenance mode as usual: its exit records it again.
 
 Stock also checks the flap and bin at the end (`dump_done HALL_OPEN err!`, `dump_done WASTEBOX_FULL!`); here the usual flap close check of the leveling tail covers the full bin.
 
