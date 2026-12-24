@@ -53,10 +53,10 @@ TEST(full_bin_icon_does_not_alternate) {
 	t4.tray->state = true;
 	for (float drift : {0.f, 0.02f, 0.5f}) {
 		t4.pet_weight->state = drift;
-		CHECK(t4.always_shows("icon_tray_full"));
+		CHECK(t4.always_shows("icon_tray_full", "Bin full"));
 	}
 	t4.clean_pending->state = true;
-	CHECK(t4.always_shows("icon_tray_full"));
+	CHECK(t4.always_shows("icon_tray_full", "Bin full"));
 }
 
 TEST(full_bin_icon_gives_way) {
@@ -91,7 +91,7 @@ TEST(menu_and_refusal_come_before_the_full_bin) {
 	t4.show_refusal();
 	CHECK(t4.shown().text == "Bin full");
 	clock_ms += 5000;
-	CHECK(t4.always_shows("icon_tray_full"));
+	CHECK(t4.always_shows("icon_tray_full", "Bin full"));
 }
 
 TEST(scale_drift_is_not_shown) {
