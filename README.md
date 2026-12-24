@@ -130,6 +130,7 @@ The factory calibration of each unit can be extracted from a stock flash dump wi
 - [docs/mcu-protocol.md](docs/mcu-protocol.md): frame format, packet types, status bits, sensor words, init sequence, heartbeat and link supervision.
 - [Install guide](https://triskae.github.io/esphome-petkit-t4/) ([`index.html`](index.html), shared code in [`site/`](site)): wiring, backup, configuration, flashing, restore.
 - [docs/stock-calibration.md](docs/stock-calibration.md): factory weight calibration and the tools (Python script, browser page) that extract it from a stock flash dump.
+- [`tests/`](tests): unit tests of the display, the weight at rest, the refusals and the MCU protocol, run on a computer with `uv run tests/run.py` (needs [uv](https://docs.astral.sh/uv/) and a C++20 compiler).
 
 
 ## Roadmap
