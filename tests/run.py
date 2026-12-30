@@ -61,6 +61,8 @@ def generate(config):
         "void display(Display &it)": config["display"]["lambda"],
         "void menu_timeout()": lambda_with(config["interval"], "id(menu_at)"),
         "void weight_reference()": lambda_with(config["interval"], "id(rest_since)"),
+        "bool bin_emptied_takes_weight()": lambda_with(by_id(config["script"], "bin_emptied"), "id(rest_since)"),
+        "bool maintenance_may_end()": lambda_with(by_id(config["script"], "maintenance_timeout"), "id(rest_since)"),
         "void show_refusal()": lambda_with(by_id(config["script"], "show_refusal"), "id(refused_reason)"),
         "bool pet_weighs()": lambda_with(by_id(config["binary_sensor"], "pet_inside")["condition"], "id(weight)"),
     }
