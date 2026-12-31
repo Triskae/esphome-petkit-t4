@@ -201,7 +201,7 @@ Pets:
 ## Thanks to:
 
 - @egormanga for the [original firmware](https://github.com/egormanga/esphome-petkit-t4) this fork builds on.
-- @earlynerd with his [repo](https://github.com/earlynerd/petkit-pura-max-serial-bus) for the pioneering and _enormous_ help in the reverse engineering.
+- @earlynerd for the pioneering and _enormous_ help in the reverse engineering ([repo](https://github.com/earlynerd/petkit-pura-max-serial-bus)), and for the main board photos shown in the [install guide](https://triskae.github.io/esphome-petkit-t4/), [used with permission](https://github.com/earlynerd/petkit-pura-max-serial-bus/issues/3).
 - @dwyschka for the idea and the upstart (earlynerd/petkit-pura-max-serial-bus#1).
 
 
